@@ -1,15 +1,11 @@
-# Grafana configuration for sub-path deployment at /grafana
+# Grafana configuration - Grafana will be accessed via kubectl port-forward
+# To access: kubectl port-forward -n default svc/monitoring-grafana 3000:80
+# Then navigate to: http://localhost:3000
 
 grafana:
   enabled: true
   
-  # Root URL and sub-path configuration
-  env:
-    GF_SERVER_ROOT_URL: "http://192.168.178.29/grafana"
-    GF_SERVER_SERVE_FROM_SUB_PATH: "true"
-    GF_USERS_ALLOW_SIGN_UP: "false"
-  
-  # Admin credentials (change these!)
+  # Admin credentials
   adminPassword: "admin"
   
   # Persistence
@@ -19,7 +15,7 @@ grafana:
     storageClassName: local-path
     size: 2Gi
 
-# Prometheus configuration
+# Prometheus configuration - Prometheus exposed at /prometheus
 prometheus:
   enabled: true
   
@@ -31,8 +27,20 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelector:
       matchLabels: {}
+    
+    # Additional arguments for sub-path support
+    containers:
+      - name: prometheus
+        args:
+          - "--config.file=/etc/prometheus/prometheus.yml"
+          - "--storage.tsdb.path=/prometheus"
+          - "--storage.tsdb.retention.time=30d"
+          - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+          - "--web.console.templates=/usr/share/prometheus/consoles"
+          - "--web.external-url=/prometheus"
+          - "--web.route-prefix=/"
 
-# Alertmanager configuration  
+# Alertmanager configuration - Alertmanager exposed at /alertmanager
 alertmanager:
   enabled: true
   
@@ -45,3 +53,12 @@ alertmanager:
           resources:
             requests:
               storage: 1Gi
+    
+    # Additional arguments for sub-path support
+    containers:
+      - name: alertmanager
+        args:
+          - "--config.file=/etc/alertmanager/alertmanager.yml"
+          - "--storage.path=/alertmanager"
+          - "--web.external-url=/alertmanager"
+          - "--web.route-prefix=/"

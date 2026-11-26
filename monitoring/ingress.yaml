@@ -4,7 +4,7 @@ metadata:
   name: monitoring-prometheus
   namespace: default
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: default-rewrite-prometheus@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: default-replace-prometheus@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -21,42 +21,12 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
-  name: rewrite-prometheus
+  name: replace-prometheus
   namespace: default
 spec:
   replacePathRegex:
-    regex: ^/prometheus(.*)
-    replacement: $1
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: monitoring-grafana
-  namespace: default
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: default-rewrite-grafana@kubernetescrd
-spec:
-  ingressClassName: traefik
-  rules:
-    - http:
-        paths:
-          - path: /grafana
-            pathType: Prefix
-            backend:
-              service:
-                name: monitoring-grafana
-                port:
-                  number: 80
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: rewrite-grafana
-  namespace: default
-spec:
-  replacePathRegex:
-    regex: ^/grafana(.*)
-    replacement: $1
+    regex: "^/prometheus(.*)"
+    replacement: "/$1"
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -64,7 +34,7 @@ metadata:
   name: monitoring-alertmanager
   namespace: default
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: default-rewrite-alertmanager@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: default-replace-alertmanager@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -81,9 +51,9 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
-  name: rewrite-alertmanager
+  name: replace-alertmanager
   namespace: default
 spec:
   replacePathRegex:
-    regex: ^/alertmanager(.*)
-    replacement: $1
+    regex: "^/alertmanager(.*)"
+    replacement: "/$1"
