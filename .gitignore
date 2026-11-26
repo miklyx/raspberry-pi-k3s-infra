@@ -1,0 +1,28 @@
+# Secrets and sensitive data
+*secret*
+*password*
+*.env
+*.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup files
+*.bak
+*.backup
+*.tmp
+
+# Logs
+*.log
+/tmp/
+
+# Helm
+charts/
