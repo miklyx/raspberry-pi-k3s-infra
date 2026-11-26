@@ -1,0 +1,47 @@
+# Grafana configuration for sub-path deployment at /grafana
+
+grafana:
+  enabled: true
+  
+  # Root URL and sub-path configuration
+  env:
+    GF_SERVER_ROOT_URL: "http://192.168.178.29/grafana"
+    GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    GF_USERS_ALLOW_SIGN_UP: "false"
+  
+  # Admin credentials (change these!)
+  adminPassword: "admin"
+  
+  # Persistence
+  persistence:
+    enabled: true
+    type: pvc
+    storageClassName: local-path
+    size: 2Gi
+
+# Prometheus configuration
+prometheus:
+  enabled: true
+  
+  prometheusSpec:
+    # Data retention
+    retention: 30d
+    
+    # Service monitor selectors
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelector:
+      matchLabels: {}
+
+# Alertmanager configuration  
+alertmanager:
+  enabled: true
+  
+  alertmanagerSpec:
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 1Gi
