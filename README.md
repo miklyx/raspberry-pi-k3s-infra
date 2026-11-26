@@ -180,9 +180,20 @@ kubectl create secret docker-registry ghcr-secret \
 
 ## Monitoring
 
-- **Prometheus**: http://192.168.178.29/prometheus
+Access monitoring stack at:
+- **Prometheus**: http://192.168.178.29/prometheus/
 - **Grafana**: http://192.168.178.29/grafana
-- **PiHole**: http://192.168.178.29/pihole/admin
+- **Alertmanager**: http://192.168.178.29/alertmanager/
+
+### Default Grafana Credentials
+- Username: `admin`
+- Password: Check in K3s secret or `helm get values monitoring -n default`
+
+### Prometheus Queries
+Common metrics for Berlin Stats:
+- `up{job="berlin-stats"}` - Service up/down status
+- `rate(http_requests_total[5m])` - Request rate
+- `container_memory_usage_bytes{pod=~"berlin-stats.*"}` - Memory usage
 
 ## Troubleshooting
 
