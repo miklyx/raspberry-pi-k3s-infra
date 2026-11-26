@@ -180,14 +180,34 @@ kubectl create secret docker-registry ghcr-secret \
 
 ## Monitoring
 
-Access monitoring stack at:
-- **Prometheus**: http://192.168.178.29/prometheus/
-- **Grafana**: http://192.168.178.29/grafana
-- **Alertmanager**: http://192.168.178.29/alertmanager/
+Access monitoring stack:
 
-### Default Grafana Credentials
-- Username: `admin`
-- Password: Check in K3s secret or `helm get values monitoring -n default`
+### Prometheus
+```bash
+# Via kubectl port-forward
+kubectl port-forward -n default svc/monitoring-kube-prometheus-prometheus 9090:9090
+
+# Then navigate to: http://localhost:9090
+```
+
+### Grafana  
+```bash
+# Via kubectl port-forward
+kubectl port-forward -n default svc/monitoring-grafana 3000:80
+
+# Then navigate to: http://localhost:3000
+# Default credentials: admin/admin
+```
+
+### Alertmanager
+```bash
+# Via kubectl port-forward
+kubectl port-forward -n default svc/monitoring-kube-prometheus-alertmanager 9093:9093
+
+# Then navigate to: http://localhost:9093
+```
+
+**Note:** Prometheus and Alertmanager are deployed but accessed via port-forward due to Traefik routing complexity with their URL path patterns. Grafana is intentionally not exposed via public ingress for security.
 
 ### Prometheus Queries
 Common metrics for Berlin Stats:
@@ -221,6 +241,16 @@ kubectl apply -f berlin-stats/manifest.yaml --dry-run=server
 
 # View detailed error
 kubectl apply -f berlin-stats/manifest.yaml --validate=true
+```
+
+### Monitoring Components Not Responding
+
+```bash
+# Check if monitoring namespace/pods exist
+kubectl get pods -n default | grep monitoring
+
+# Restart monitoring stack
+helm upgrade monitoring prometheus-community/kube-prometheus-stack -n default -f monitoring/values.yaml
 ```
 
 See [BERLIN_STATS_DEPLOYMENT.md](./BERLIN_STATS_DEPLOYMENT.md) for detailed troubleshooting.
