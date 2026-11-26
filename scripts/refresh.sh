@@ -17,7 +17,7 @@ success() { echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ $*"; }
 
 # Config
 KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-SERVICES=("berlin-stats" "postgres" "android-reminder")
+SERVICES=("berlin-stats" "postgres" "android-reminder" "monitoring")
 
 # Colors for output
 RED='\033[0;31m'
@@ -41,6 +41,7 @@ Services:
   berlin-stats         Update Berlin Stats deployment
   postgres             Update PostgreSQL statefulset
   android-reminder     Update Android Reminder deployment
+  monitoring           Update Prometheus + Grafana ingress
 
 Options:
   --dry-run           Show what would be applied (default)
@@ -178,7 +179,7 @@ case "$SERVICE" in
             fi
         done
         ;;
-    berlin-stats|postgres|android-reminder)
+    berlin-stats|postgres|android-reminder|monitoring)
         if apply_service "$SERVICE"; then
             successful_services+=("$SERVICE")
             case "$SERVICE" in
@@ -190,6 +191,12 @@ case "$SERVICE" in
                     ;;
                 android-reminder)
                     restart_service "android-reminder" "android-reminder" "deployment"
+                    ;;
+                monitoring)
+                    # Monitoring doesn't need restart
+                    ;;
+                monitoring)
+                    # Monitoring doesn't need restart, just apply ingress
                     ;;
             esac
         else
