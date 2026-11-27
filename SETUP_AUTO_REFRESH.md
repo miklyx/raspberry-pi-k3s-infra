@@ -1,4 +1,4 @@
-# Setting Up Auto-Refresh for Berlin Stats
+# Refreshing Berlin Stats
 
 When you push code to `miklyx/berlin_stats`, you want it to auto-update on the K3s cluster.
 
@@ -11,12 +11,14 @@ GitHub Actions builds image
     ↓
 Image pushed to ghcr.io/miklyx/berlin_stats:latest
     ↓
-K3s sees new image (imagePullPolicy: Always)
+Restart the deployment
     ↓
-Pods restart automatically (5-10 minutes)
+K3s pulls the new image when pods start
 ```
 
-**This is automatic!** You don't need to do anything special.
+`imagePullPolicy: Always` does not restart running pods. The Berlin Stats
+deployment must currently be restarted after the image is published.
+The flat service has separate image-rollout automation.
 
 ## Manual Refresh (If Needed)
 
@@ -138,8 +140,7 @@ kubectl -n berlin-stats logs deployment/berlin-stats --tail=50
 # Go to: https://github.com/miklyx/berlin_stats/actions
 # Wait for "Build and push Docker image" workflow to complete
 
-# Once built, pods will auto-pull within 5 minutes
-# If not, manually restart:
+# Once built, restart the deployment to pull the new image:
 sudo kubectl -n berlin-stats rollout restart deployment/berlin-stats
 
 # Monitor progress

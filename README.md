@@ -6,7 +6,7 @@ Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluste
 
 - **Berlin Stats** - Polizei & meeting statistics scraper
   - Code: https://github.com/miklyx/berlin_stats
-  - Auto-updates when code is pushed (via imagePullPolicy: Always)
+  - A deployment restart is required to pull a newly published image.
 
 - **Flat service** - Telegram flat listings
   - Code: https://github.com/miklyx/flat_service_alternative
@@ -107,12 +107,9 @@ kubectl -n berlin-stats rollout status deployment/berlin-stats
 
 ### 3. Auto-Update on Code Push
 
-When you push to `miklyx/berlin_stats`:
-1. ✅ GitHub Actions builds image → `ghcr.io/miklyx/berlin_stats:latest`
-2. 🔄 K3s pulls new image (imagePullPolicy: Always)
-3. 🚀 Pods restart automatically
-
-**Expected time:** 5-10 minutes
+Flat service images are built by GitHub Actions and automatically rolled out
+by the in-cluster image updater. Berlin Stats images are built by GitHub
+Actions, but currently require a manual deployment restart.
 
 ## Usage
 
@@ -164,7 +161,7 @@ crontab -e
 1. **Code changes** → Push to `miklyx/berlin_stats`
 2. **GitHub Actions** → Builds Docker image (arm64)
 3. **Image registry** → Pushed to `ghcr.io/miklyx/berlin_stats:latest`
-4. **K3s cluster** → Automatically pulls new image (imagePullPolicy: Always)
+4. **K3s cluster** → Restart the deployment to pull the new image
 5. **Pods restart** → New code is running
 
 ### For Infrastructure Changes
@@ -194,12 +191,9 @@ crontab -e
 imagePullPolicy: Always    # Always pull latest image
 ```
 
-This ensures that when new image is pushed to registry, K3s will:
-1. Detect the new tag with `:latest`
-2. Pull the new image
-3. Restart pods with new code
-
-**Note:** Set `imagePullPolicy: IfNotPresent` if you want to manually trigger updates.
+This pulls the current image when a pod starts. It does not detect new images
+or restart existing pods; use `kubectl rollout restart` for Berlin Stats.
+Flat service has a separate image updater described above.
 
 ## Secrets Management
 
