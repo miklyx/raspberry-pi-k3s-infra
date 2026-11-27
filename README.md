@@ -2,9 +2,11 @@
 
 Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluster (192.168.178.29).
 
-The service directory is available at https://192.168.178.29/start and
-http://192.168.178.29/start. HTTPS requires trusting the local CA described
-below; the links on the page still use unencrypted HTTP.
+The service directory is available at https://pi.miklyx.de/start when the
+client uses the local Pi-hole DNS record. It is also available at
+https://192.168.178.29/start and http://192.168.178.29/start. HTTPS by IP
+requires trusting the local CA described below; the links on the page still use
+unencrypted HTTP.
 
 ## Services
 
@@ -47,7 +49,24 @@ notification destinations.
 
 ### Start page HTTPS
 
-The start page uses a local CA and a certificate for the IP `192.168.178.29`.
+`pi.miklyx.de` uses a Let's Encrypt certificate, obtained and renewed by the
+`start-page-certificate` CronJob using IONOS DNS-01 validation. It creates and
+removes a temporary TXT record for `_acme-challenge.pi.miklyx.de`; it does not
+change the website's DNS records. Pi-hole must resolve `pi.miklyx.de` to
+`192.168.178.29` for local clients. DNS-based validation does not require
+opening the Pi to the internet.
+
+The IONOS API key is stored in the `start/ionos-dns-api` Kubernetes Secret, not
+in Git. The `start/start-page-public-tls` Secret must exist before the CronJob
+runs; its service account can patch only that Secret. ACME account and
+certificate keys are stored in the retained local PV at
+`/mnt/storage/k3s/start-page-acme`, which must exist on the mounted Storage
+disk before deploying. Protect and back up those keys. The ACME account has no
+email contact, so monitor failed Jobs and certificate expiry independently.
+Check the CronJob with `kubectl -n start get jobs` and inspect failed job logs
+with `kubectl -n start logs job/<job-name> -c lego`.
+
+The IP address uses a separate local CA and certificate for `192.168.178.29`.
 The CA and server keys live in `/home/kuliki/.local/share/start-page-tls` on
 the Pi, outside Git. Keep the CA key private: anyone with it can issue
 certificates trusted by devices that trust this CA. Back it up securely.

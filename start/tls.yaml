@@ -1,0 +1,184 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: start-page-acme
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /mnt/storage/k3s/start-page-acme
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [kuliki]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: start-page-acme
+  namespace: start
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: ""
+  volumeName: start-page-acme
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: start-page-certificate-updater
+  namespace: start
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: start-page-certificate-updater
+  namespace: start
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["start-page-public-tls"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: start-page-certificate-updater
+  namespace: start
+subjects:
+  - kind: ServiceAccount
+    name: start-page-certificate-updater
+    namespace: start
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: start-page-certificate-updater
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: start-page-certificate
+  namespace: start
+spec:
+  schedule: "17 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          serviceAccountName: start-page-certificate-updater
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: lego
+              image: goacme/lego:v5.8.0
+              args:
+                - run
+                - --server
+                - https://acme-v02.api.letsencrypt.org/directory
+                - --accept-tos
+                - --account-id
+                - raspberry-pi-start
+                - --dns
+                - ionos
+                - --dns.resolvers
+                - 1.1.1.1:53
+                - --domains
+                - pi.miklyx.de
+                - --path
+                - /acme
+              env:
+                - name: IONOS_API_KEY_FILE
+                  value: /credentials/IONOS_API_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: acme
+                  mountPath: /acme
+                - name: ionos
+                  mountPath: /credentials
+                  readOnly: true
+          containers:
+            - name: update-secret
+              image: python:3.13-alpine
+              command: [python, /app/update-tls.py]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: acme
+                  mountPath: /acme
+                  readOnly: true
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: acme
+              persistentVolumeClaim:
+                claimName: start-page-acme
+            - name: ionos
+              secret:
+                secretName: ionos-dns-api
+                defaultMode: 288
+            - name: script
+              configMap:
+                name: start-page-certificate-updater
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: start-page-public-https
+  namespace: start
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: start-strip-prefix@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [pi.miklyx.de]
+      secretName: start-page-public-tls
+  rules:
+    - host: pi.miklyx.de
+      http:
+        paths:
+          - path: /start
+            pathType: Prefix
+            backend:
+              service:
+                name: start-page
+                port:
+                  number: 80

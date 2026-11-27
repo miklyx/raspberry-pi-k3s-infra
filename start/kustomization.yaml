@@ -2,10 +2,15 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - manifest.yaml
+  - tls.yaml
 configMapGenerator:
   - name: start-page
     namespace: start
     files:
       - index.html
+  - name: start-page-certificate-updater
+    namespace: start
+    files:
+      - update-tls.py
 generatorOptions:
   disableNameSuffixHash: true
