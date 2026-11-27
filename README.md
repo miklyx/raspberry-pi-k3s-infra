@@ -82,7 +82,11 @@ credentials to its Storage volume.
 The `github-mirror-auth` Secret must contain a GitHub fine-grained personal
 access token owned by `miklyx`, with access to all repositories and read-only
 Contents and Metadata permissions. Never put the token in Git or a shell
-command line. Once the namespace exists, create it from a terminal on the Pi:
+command line. Gitea also stores the token in plaintext in the local bare
+repositories' Git configuration, outside Git history. Access to these files
+is restricted by the owner-only `/mnt/storage/k3s/gitea/data/git` directory;
+protect the Storage disk and Kubernetes Secrets accordingly. Once the
+namespace exists, create the Secret from a terminal on the Pi:
 
 ```bash
 export KUBECONFIG="$HOME/.kube/config"
