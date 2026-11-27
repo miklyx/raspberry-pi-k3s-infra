@@ -104,6 +104,9 @@ apply_service() {
     fi
     
     for yaml_file in $yaml_files; do
+        if [[ "$svc" == "monitoring" && "$(basename "$yaml_file")" == "values.yaml" ]]; then
+            continue
+        fi
         log "  - Processing: $(basename "$yaml_file")"
         
         if [[ $DRY_RUN_MODE -eq 1 ]]; then

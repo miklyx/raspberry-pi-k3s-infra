@@ -16,6 +16,18 @@ Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluste
 
 - **Android Reminder** - Android reminder service
 
+## PostgreSQL storage
+
+PostgreSQL uses the retained `postgres-storage` local PV at
+`/mnt/storage/k3s/postgres` on node `kuliki`. The `Storage` disk must be mounted
+there before the pod starts. The 5 GiB PV capacity is not a filesystem
+quota. Its PVC and StatefulSet are defined in `postgres/storage.yaml` and
+`postgres/postgres.yaml`.
+
+The previous `data-postgres-0` PVC remains on the system disk as a
+pre-migration copy; its PV has `Retain` reclaim policy. It does not contain
+writes made after the migration and is not a substitute for regular backups.
+
 ## Directory Structure
 
 ```
@@ -95,7 +107,7 @@ When you push to `miklyx/berlin_stats`:
 kubectl -n berlin-stats get pods
 
 # Check health
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+curl -H "X-Password: $SECRET_PASSWORD" http://192.168.178.29/berlin-stats/health/scraper | jq .
 
 # Check logs
 kubectl -n berlin-stats logs deployment/berlin-stats -f
@@ -192,11 +204,65 @@ kubectl port-forward -n default svc/monitoring-kube-prometheus-prometheus 9090:9
 
 ### Grafana  
 ```bash
-# Via kubectl port-forward
-kubectl port-forward -n default svc/monitoring-grafana 3000:80
+# Open http://192.168.178.29/grafana/
+```
 
-# Then navigate to: http://localhost:3000
-# Default credentials: admin/admin
+The **Infrastructure overview** dashboard shows workload readiness, HTTP
+requests routed through Traefik, database sizes, table row estimates and
+PostgreSQL statement executions. Metrics start accumulating after their
+collectors are installed. Internal HTTP requests that bypass Traefik are not
+counted. Service availability is also measured with TCP probes from inside
+the cluster, including Pi-hole; these do not validate HTTP or SQL responses.
+Add new services to the `service-connectivity` Probe in `monitoring/metrics.yaml`.
+Table row counts and their changes are estimates; statement counts
+can be affected by PostgreSQL statistics resets or eviction.
+
+The PostgreSQL exporter connects to `berlin_stats` and reports table metrics
+for that database. Database sizes and statement counts cover the PostgreSQL
+server. Adding another database with tables requires configuring a separate
+exporter target.
+
+Prometheus stores its history on the `Storage` disk at
+`/mnt/storage/k3s/prometheus`, using the retained 10 GiB local PV in
+`monitoring/storage.yaml`. The chart configures 30-day and 8 GB retention.
+The local PV size is not a filesystem quota; WAL and other files can use
+additional space. The disk must be mounted there on node `kuliki` before
+Prometheus starts. Existing history from before this volume was attached
+was stored temporarily and is not preserved.
+
+The exporter uses the `postgres-exporter-auth` Secret in the `postgres`
+namespace and the PostgreSQL role `prometheus_exporter` with `pg_monitor`.
+The Secret is not stored in Git. Its SQL metric requires `pg_stat_statements`
+to be preloaded by PostgreSQL and installed in `berlin_stats`. The current
+server has `shared_preload_libraries` set via `ALTER SYSTEM`, which persists
+in its data volume. On a replacement database, configure that setting,
+restart PostgreSQL, create the extension, and recreate the role and Secret
+before applying `monitoring/metrics.yaml`.
+
+For a fresh PostgreSQL instance with no other preloaded libraries, initialize
+the monitoring prerequisites once (these commands create a new role and
+Secret and restart PostgreSQL):
+
+```bash
+password="$(openssl rand -hex 32)"
+printf '%s' "$password" | kubectl -n postgres create secret generic postgres-exporter-auth --from-file=password=/dev/stdin
+printf "CREATE ROLE prometheus_exporter LOGIN PASSWORD '%s'; GRANT pg_monitor TO prometheus_exporter;\n" "$password" |
+  kubectl -n postgres exec -i postgres-0 -- psql -v ON_ERROR_STOP=1 -U postgres -d postgres
+unset password
+kubectl -n postgres exec postgres-0 -- psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
+kubectl -n postgres rollout restart statefulset/postgres
+kubectl -n postgres rollout status statefulset/postgres --timeout=180s
+kubectl -n postgres exec postgres-0 -- psql -v ON_ERROR_STOP=1 -U postgres -d berlin_stats -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+```
+
+If other libraries are already configured, include them in
+`shared_preload_libraries` instead of overwriting them.
+
+Apply the collectors and dashboard without a Helm upgrade:
+
+```bash
+kubectl apply -f monitoring/metrics.yaml
+kubectl apply -f monitoring/dashboard.yaml
 ```
 
 ### Alertmanager
@@ -207,7 +273,7 @@ kubectl port-forward -n default svc/monitoring-kube-prometheus-alertmanager 9093
 # Then navigate to: http://localhost:9093
 ```
 
-**Note:** Prometheus and Alertmanager are deployed but accessed via port-forward due to Traefik routing complexity with their URL path patterns. Grafana is intentionally not exposed via public ingress for security.
+**Note:** Prometheus and Alertmanager can be accessed via port-forward.
 
 ### Prometheus Queries
 Common metrics for Berlin Stats:

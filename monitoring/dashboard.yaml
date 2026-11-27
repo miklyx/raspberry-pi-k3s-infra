@@ -1,0 +1,127 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: infrastructure-overview-dashboard
+  namespace: default
+  labels:
+    grafana_dashboard: "1"
+data:
+  infrastructure-overview.json: |
+    {
+      "uid": "infrastructure-overview",
+      "title": "Infrastructure overview",
+      "tags": ["infrastructure"],
+      "schemaVersion": 39,
+      "timezone": "browser",
+      "refresh": "1m",
+      "time": {"from": "now-24h", "to": "now"},
+      "panels": [
+        {
+          "id": 1,
+          "title": "Deployment availability",
+          "description": "Percentage of sampled time with at least one available replica. This is Kubernetes readiness, not an external availability probe.",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}},
+          "targets": [
+            {"refId": "A", "expr": "100 * avg_over_time((kube_deployment_status_replicas_available > bool 0)[$__range:1m])", "legendFormat": "{{namespace}} / {{deployment}}", "instant": true}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "StatefulSet availability",
+          "description": "Percentage of sampled time with at least one ready replica.",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}},
+          "targets": [
+            {"refId": "A", "expr": "100 * avg_over_time((kube_statefulset_status_replicas_ready > bool 0)[$__range:1m])", "legendFormat": "{{namespace}} / {{statefulset}}", "instant": true}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "HTTP requests through Traefik",
+          "description": "Requests routed to each backend over the selected period. Internal requests bypassing Traefik are not counted.",
+          "type": "bargauge",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short", "decimals": 0}},
+          "targets": [
+            {"refId": "A", "expr": "sum by (exported_service) (increase(traefik_service_requests_total{exported_service!=\"\"}[$__range]))", "legendFormat": "{{exported_service}}", "instant": true}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Database size",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "bytes"}},
+          "targets": [
+            {"refId": "A", "expr": "pg_database_size_bytes{datname!~\"template.*\"}", "legendFormat": "{{datname}}"}
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Inserted rows by table",
+          "description": "Rows inserted during the selected period, based on PostgreSQL statistics. Counts can include rolled-back operations.",
+          "type": "bargauge",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short", "decimals": 0}},
+          "targets": [
+            {"refId": "A", "expr": "increase(pg_stat_user_tables_n_tup_ins[$__range])", "legendFormat": "{{datname}} / {{schemaname}}.{{relname}}", "instant": true}
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Estimated change in live rows by table",
+          "description": "Difference in PostgreSQL's estimated live row count over the selected period. Estimates change after ANALYZE and are not an exact COUNT(*).",
+          "type": "bargauge",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short", "decimals": 0}},
+          "targets": [
+            {"refId": "A", "expr": "delta(pg_stat_user_tables_n_live_tup[$__range])", "legendFormat": "{{datname}} / {{schemaname}}.{{relname}}", "instant": true}
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Estimated live rows",
+          "description": "PostgreSQL estimate, not an exact COUNT(*).",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short"}},
+          "targets": [
+            {"refId": "A", "expr": "pg_stat_user_tables_n_live_tup", "legendFormat": "{{datname}} / {{schemaname}}.{{relname}}"}
+          ]
+        },
+        {
+          "id": 8,
+          "title": "SQL statements recorded per database",
+          "description": "Executions tracked by pg_stat_statements, excluding exporter queries. Approximate: PostgreSQL can evict tracked statements, and statistics can be reset.",
+          "type": "bargauge",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short", "decimals": 0}},
+          "targets": [
+            {"refId": "A", "expr": "increase(pg_statement_executions_calls[$__range])", "legendFormat": "{{datname}}", "instant": true}
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Service TCP availability",
+          "description": "Percentage of successful TCP connections from within the cluster. This includes external Pi-hole, but does not check HTTP or SQL responses. Add new services to the service-connectivity Probe.",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "gridPos": {"x": 0, "y": 32, "w": 24, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}},
+          "targets": [
+            {"refId": "A", "expr": "100 * avg_over_time(probe_success{job=\"probe/default/service-connectivity\"}[$__range])", "legendFormat": "{{instance}}", "instant": true}
+          ]
+        }
+      ]
+    }

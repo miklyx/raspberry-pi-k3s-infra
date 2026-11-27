@@ -63,8 +63,6 @@ kind: Ingress
 metadata:
   name: monitoring-grafana
   namespace: default
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: default-replace-grafana@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -77,13 +75,3 @@ spec:
                 name: monitoring-grafana
                 port:
                   number: 80
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: replace-grafana
-  namespace: default
-spec:
-  replacePathRegex:
-    regex: "^/grafana(.*)"
-    replacement: "/$1"

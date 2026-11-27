@@ -12,38 +12,35 @@ grafana:
     storageClassName: local-path
     size: 2Gi
   
-  # Configure Grafana to work behind reverse proxy with sub-path
-  grafana.ini:
-    server:
-      root_url: "%(protocol)s://%(domain)s/grafana"
-      serve_from_sub_path: true
+  # Grafana handles the sub-path directly, without stripping it at the ingress.
+  env:
+    GF_SERVER_ROOT_URL: "http://192.168.178.29/grafana"
+    GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    GF_USERS_ALLOW_SIGN_UP: "false"
 
-# Prometheus configuration - Prometheus exposed at /prometheus
+# Prometheus configuration
 prometheus:
   enabled: true
   
   prometheusSpec:
     # Data retention
     retention: 30d
+    retentionSize: 8GB
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: prometheus-storage
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
     
     # Service monitor selectors
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelector:
       matchLabels: {}
     
-    # Additional arguments for sub-path support
-    containers:
-      - name: prometheus
-        args:
-          - "--config.file=/etc/prometheus/prometheus.yml"
-          - "--storage.tsdb.path=/prometheus"
-          - "--storage.tsdb.retention.time=30d"
-          - "--web.console.libraries=/usr/share/prometheus/console_libraries"
-          - "--web.console.templates=/usr/share/prometheus/consoles"
-          - "--web.external-url=/prometheus"
-          - "--web.route-prefix=/"
-
-# Alertmanager configuration - Alertmanager exposed at /alertmanager
+# Alertmanager configuration
 alertmanager:
   enabled: true
   
@@ -56,12 +53,3 @@ alertmanager:
           resources:
             requests:
               storage: 1Gi
-    
-    # Additional arguments for sub-path support
-    containers:
-      - name: alertmanager
-        args:
-          - "--config.file=/etc/alertmanager/alertmanager.yml"
-          - "--storage.path=/alertmanager"
-          - "--web.external-url=/alertmanager"
-          - "--web.route-prefix=/"
