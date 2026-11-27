@@ -1,0 +1,145 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flat-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flat-service-redis
+  namespace: flat-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flat-service-redis
+  template:
+    metadata:
+      labels:
+        app: flat-service-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            tcpSocket:
+              port: redis
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flat-service-redis
+  namespace: flat-service
+spec:
+  selector:
+    app: flat-service-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flat-service
+  namespace: flat-service
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flat-service
+  template:
+    metadata:
+      labels:
+        app: flat-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: flat-service
+          image: ghcr.io/miklyx/flat_service_alternative:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: ROOT_PATH
+              value: /flat_service
+            - name: REDIS_HOST
+              value: flat-service-redis
+            - name: REDIS_PORT
+              value: "6379"
+          envFrom:
+            - secretRef:
+                name: flat-service-auth
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flat-service
+  namespace: flat-service
+spec:
+  selector:
+    app: flat-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: flat-service
+spec:
+  stripPrefix:
+    prefixes:
+      - /flat_service
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flat-service
+  namespace: flat-service
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: flat-service-strip-prefix@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /flat_service
+            pathType: Prefix
+            backend:
+              service:
+                name: flat-service
+                port:
+                  number: 80

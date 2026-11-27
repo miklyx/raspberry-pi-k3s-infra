@@ -8,6 +8,10 @@ Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluste
   - Code: https://github.com/miklyx/berlin_stats
   - Auto-updates when code is pushed (via imagePullPolicy: Always)
 
+- **Flat service** - Telegram flat listings
+  - Code: https://github.com/miklyx/flat_service_alternative
+  - API: http://192.168.178.29/flat_service/docs
+
 - **Postgres** - Shared PostgreSQL database for all services
 
 - **Monitoring** - Prometheus + Grafana (kube-prometheus-stack via Helm)
@@ -28,6 +32,35 @@ The previous `data-postgres-0` PVC remains on the system disk as a
 pre-migration copy; its PV has `Retain` reclaim policy. It does not contain
 writes made after the migration and is not a substitute for regular backups.
 
+## Flat service
+
+The service uses the `flats` database on the shared PostgreSQL server and an
+in-cluster Redis cache. Redis is ephemeral; PostgreSQL is the source of truth.
+The deployment uses a single replica to avoid concurrent Telegram sessions.
+On an empty database, the first refresh records the latest Telegram message as
+the starting point without importing older listings. Later refreshes run every
+15 minutes.
+
+Before deploying, create the `flats` database and its dedicated login, and
+create `flat-service-auth` in the `flat-service` namespace with
+`FLATS_ACCU_PG`, `PY_API_ID`, `PY_API_HASH`, `PY_SESSION`,
+`PY_CHANNEL_USERNAME`, and `PY_CHANNEL_USERNAME_EXTRA`. Create a
+`ghcr-secret` image pull Secret in the same namespace. Keep all credentials
+out of Git. The application repository provides `telegram_login.py` to
+authorize a local session.
+
+Apply `flat-service/manifest.yaml` and `monitoring/metrics.yaml` after creating
+the prerequisites, then apply `flat-service/rollout.yaml`. The API and
+documentation are available at `/flat_service/` and `/flat_service/docs`.
+After GitHub Actions publishes an image, a Kubernetes CronJob checks GHCR every
+five minutes and updates the deployment to the image digest. It does nothing
+when the digest is unchanged. Check its most recent jobs with:
+
+```bash
+kubectl -n flat-service get jobs
+kubectl -n flat-service rollout status deployment/flat-service
+```
+
 ## Directory Structure
 
 ```
@@ -36,6 +69,7 @@ writes made after the migration and is not a substitute for regular backups.
 │   ├── manifest.yaml          # Deployment, Service, Ingress
 │   ├── cronjob.yaml           # Backup scraping job (12h intervals)
 │   └── ...monitoring files
+├── flat-service/              # Flat service, Redis, and ingress
 ├── postgres/                  # Shared PostgreSQL
 │   └── postgres.yaml
 ├── monitoring/                # Prometheus + Grafana
@@ -207,7 +241,7 @@ kubectl port-forward -n default svc/monitoring-kube-prometheus-prometheus 9090:9
 # Open http://192.168.178.29/grafana/
 ```
 
-The **Infrastructure overview** dashboard shows workload readiness, HTTP
+The **Services and database** dashboard shows service availability, HTTP
 requests routed through Traefik, database sizes, table row estimates and
 PostgreSQL statement executions. Metrics start accumulating after their
 collectors are installed. Internal HTTP requests that bypass Traefik are not
@@ -217,10 +251,10 @@ Add new services to the `service-connectivity` Probe in `monitoring/metrics.yaml
 Table row counts and their changes are estimates; statement counts
 can be affected by PostgreSQL statistics resets or eviction.
 
-The PostgreSQL exporter connects to `berlin_stats` and reports table metrics
-for that database. Database sizes and statement counts cover the PostgreSQL
-server. Adding another database with tables requires configuring a separate
-exporter target.
+The PostgreSQL exporters connect to `berlin_stats` and `flats` respectively
+and report table metrics for each database. Database sizes and statement
+counts cover the PostgreSQL server. Adding another database with tables
+requires configuring a separate exporter target.
 
 Prometheus stores its history on the `Storage` disk at
 `/mnt/storage/k3s/prometheus`, using the retained 10 GiB local PV in

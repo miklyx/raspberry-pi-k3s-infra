@@ -17,7 +17,7 @@ success() { echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ $*"; }
 
 # Config
 KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-SERVICES=("berlin-stats" "postgres" "android-reminder" "monitoring")
+SERVICES=("berlin-stats" "flat-service" "postgres" "android-reminder" "monitoring")
 
 # Colors for output
 RED='\033[0;31m'
@@ -39,6 +39,7 @@ Usage: ./refresh.sh [service] [--dry-run|--apply]
 Services:
   all                  Update all services (default)
   berlin-stats         Update Berlin Stats deployment
+  flat-service         Update flat service deployment
   postgres             Update PostgreSQL statefulset
   android-reminder     Update Android Reminder deployment
   monitoring           Update Prometheus + Grafana ingress
@@ -170,6 +171,9 @@ case "$SERVICE" in
                     berlin-stats)
                         restart_service "berlin-stats" "berlin-stats" "deployment"
                         ;;
+                    flat-service)
+                        restart_service "flat-service" "flat-service" "deployment"
+                        ;;
                     postgres)
                         restart_service "postgres" "postgres" "statefulset"
                         ;;
@@ -182,12 +186,15 @@ case "$SERVICE" in
             fi
         done
         ;;
-    berlin-stats|postgres|android-reminder|monitoring)
+    berlin-stats|flat-service|postgres|android-reminder|monitoring)
         if apply_service "$SERVICE"; then
             successful_services+=("$SERVICE")
             case "$SERVICE" in
                 berlin-stats)
                     restart_service "berlin-stats" "berlin-stats" "deployment"
+                    ;;
+                flat-service)
+                    restart_service "flat-service" "flat-service" "deployment"
                     ;;
                 postgres)
                     restart_service "postgres" "postgres" "statefulset"

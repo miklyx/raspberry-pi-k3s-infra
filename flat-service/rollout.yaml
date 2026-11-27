@@ -1,0 +1,142 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flat-service-image-updater
+  namespace: flat-service
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flat-service-image-updater
+  namespace: flat-service
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["flat-service"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ghcr-secret"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flat-service-image-updater
+  namespace: flat-service
+subjects:
+  - kind: ServiceAccount
+    name: flat-service-image-updater
+    namespace: flat-service
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flat-service-image-updater
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flat-service-image-updater
+  namespace: flat-service
+data:
+  update.py: |
+    import base64
+    import json
+    import re
+    import ssl
+    from pathlib import Path
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+
+    image = "ghcr.io/miklyx/flat_service_alternative"
+    api = "https://kubernetes.default.svc"
+    namespace = "flat-service"
+    service_account = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+    kube_token = service_account.joinpath("token").read_text().strip()
+    kube_context = ssl.create_default_context(cafile=str(service_account / "ca.crt"))
+
+    def kubernetes(path, data=None):
+        headers = {"Authorization": f"Bearer {kube_token}"}
+        if data is not None:
+            headers["Content-Type"] = "application/strategic-merge-patch+json"
+        request = Request(api + path, data=data, headers=headers)
+        with urlopen(request, context=kube_context, timeout=20) as response:
+            return json.load(response)
+
+    secret = kubernetes(f"/api/v1/namespaces/{namespace}/secrets/ghcr-secret")
+    config = json.loads(base64.b64decode(secret["data"][".dockerconfigjson"]))
+    auths = config["auths"]
+    credentials = auths.get("ghcr.io") or auths.get("https://ghcr.io")
+    if not credentials:
+        raise RuntimeError("The registry Secret does not contain ghcr.io credentials")
+    encoded_auth = credentials.get("auth")
+    if not encoded_auth:
+        encoded_auth = base64.b64encode(
+            (credentials["username"] + ":" + credentials["password"]).encode()
+        ).decode()
+    params = urlencode({"service": "ghcr.io", "scope": "repository:miklyx/flat_service_alternative:pull"})
+    request = Request("https://ghcr.io/token?" + params, headers={"Authorization": "Basic " + encoded_auth})
+    with urlopen(request, timeout=20) as response:
+        registry_token = json.load(response)["token"]
+    headers = {
+        "Authorization": "Bearer " + registry_token,
+        "Accept": ", ".join([
+            "application/vnd.oci.image.index.v1+json",
+            "application/vnd.docker.distribution.manifest.list.v2+json",
+            "application/vnd.oci.image.manifest.v1+json",
+            "application/vnd.docker.distribution.manifest.v2+json",
+        ]),
+    }
+    request = Request("https://ghcr.io/v2/miklyx/flat_service_alternative/manifests/latest", headers=headers, method="HEAD")
+    with urlopen(request, timeout=20) as response:
+        digest = response.headers["Docker-Content-Digest"]
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise ValueError("Invalid image digest returned by GHCR")
+    desired_image = image + "@" + digest
+    deployment_path = f"/apis/apps/v1/namespaces/{namespace}/deployments/flat-service"
+    deployment = kubernetes(deployment_path)
+    container = next(c for c in deployment["spec"]["template"]["spec"]["containers"] if c["name"] == "flat-service")
+    if container["image"] != desired_image:
+        patch = {"spec": {"template": {"spec": {"containers": [{"name": "flat-service", "image": desired_image}]}}}}
+        kubernetes(deployment_path, json.dumps(patch).encode())
+        print("Updated deployment to", desired_image)
+    else:
+        print("Deployment already uses", desired_image)
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: flat-service-image-updater
+  namespace: flat-service
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          serviceAccountName: flat-service-image-updater
+          restartPolicy: Never
+          containers:
+            - name: updater
+              image: python:3.12-slim
+              command: ["python", "/app/update.py"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 96Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: flat-service-image-updater

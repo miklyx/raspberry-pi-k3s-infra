@@ -88,6 +88,7 @@ spec:
       static:
         - android-reminder-backend-service.android-reminder.svc.cluster.local:80
         - berlin-stats.berlin-stats.svc.cluster.local:80
+        - flat-service.flat-service.svc.cluster.local:80
         - pihole-web.pihole.svc.cluster.local:80
         - postgres.postgres.svc.cluster.local:5432
         - monitoring-grafana.default.svc.cluster.local:80
@@ -196,3 +197,77 @@ spec:
   endpoints:
     - port: metrics
       interval: 30s
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter-flats
+  namespace: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-exporter-flats
+  template:
+    metadata:
+      labels:
+        app: postgres-exporter-flats
+    spec:
+      containers:
+        - name: postgres-exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.18.1
+          env:
+            - name: DATA_SOURCE_URI
+              value: postgres.postgres.svc.cluster.local:5432/flats?sslmode=disable
+            - name: DATA_SOURCE_USER
+              value: prometheus_exporter
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-exporter-auth
+                  key: password
+          ports:
+            - name: metrics
+              containerPort: 9187
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-exporter-flats
+  namespace: postgres
+  labels:
+    app: postgres-exporter-flats
+spec:
+  selector:
+    app: postgres-exporter-flats
+  ports:
+    - name: metrics
+      port: 9187
+      targetPort: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: postgres-exporter-flats
+  namespace: postgres
+spec:
+  selector:
+    matchLabels:
+      app: postgres-exporter-flats
+  endpoints:
+    - port: metrics
+      interval: 30s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: 'pg_stat_user_tables_.*|pg_exporter_last_scrape_error'
+          action: keep
