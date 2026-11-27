@@ -89,6 +89,7 @@ spec:
         - android-reminder-backend-service.android-reminder.svc.cluster.local:80
         - berlin-stats.berlin-stats.svc.cluster.local:80
         - flat-service.flat-service.svc.cluster.local:80
+        - gitea.gitea.svc.cluster.local:3000
         - pihole-web.pihole.svc.cluster.local:80
         - postgres.postgres.svc.cluster.local:5432
         - monitoring-grafana.default.svc.cluster.local:80

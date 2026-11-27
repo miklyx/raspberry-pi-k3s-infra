@@ -14,6 +14,9 @@ Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluste
 
 - **Postgres** - Shared PostgreSQL database for all services
 
+- **Gitea** - Local private GitHub repository mirrors at
+  http://192.168.178.29/gitea/
+
 - **Monitoring** - Prometheus + Grafana (kube-prometheus-stack via Helm)
 
 - **PiHole** - DNS filtering
@@ -61,6 +64,65 @@ kubectl -n flat-service get jobs
 kubectl -n flat-service rollout status deployment/flat-service
 ```
 
+## Gitea and GitHub backups
+
+Gitea uses a dedicated `gitea` PostgreSQL database and login. Its retained
+local PV is `/mnt/storage/k3s/gitea` on `kuliki`, and the pod checks that
+`/dev/sda2` is mounted at `/mnt/storage` before starting. The 20 GiB PV size
+is not a filesystem quota. If the device name changes, update the mount
+check only after identifying the Storage disk. The installation has a local
+login, disables public registration, and forces new repositories private.
+The HTTP ingress is unencrypted and is intended only for the trusted LAN.
+
+The `gitea-database` Secret contains the database password. The
+`gitea-mirror-auth` Secret contains a repository-scoped Gitea API token. Keep
+these out of Git. Gitea also writes its configuration and database
+credentials to its Storage volume.
+
+The `github-mirror-auth` Secret must contain a GitHub fine-grained personal
+access token owned by `miklyx`, with access to all repositories and read-only
+Contents and Metadata permissions. Never put the token in Git or a shell
+command line. Once the namespace exists, create it from a terminal on the Pi:
+
+```bash
+export KUBECONFIG="$HOME/.kube/config"
+read -r -s -p "GitHub token: " token; echo
+test -n "$token" && printf %s "$token" | kubectl -n gitea create secret generic github-mirror-auth --from-file=token=/dev/stdin
+unset token
+```
+
+Apply with `kubectl apply -k gitea`. The discovery CronJob runs daily and
+creates private pull mirrors for the authenticated account's own repositories,
+including forks. Existing mirrors are refreshed by Gitea every 24 hours.
+Failures are reported in job logs; check Gitea mirror status as well because
+discovery job success alone does not establish that later mirror pulls
+succeeded. If the GitHub token is rotated, update the Secret; the discovery
+job updates existing mirror credentials on its next run. A token restricted to
+selected repositories will silently exclude repositories it cannot list.
+To replace the Secret without exposing the token, run on the Pi:
+
+```bash
+read -r -s -p "New GitHub token: " token; echo
+test -n "$token" && printf %s "$token" | kubectl -n gitea create secret generic github-mirror-auth --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
+unset token
+```
+
+A separate daily job writes verified Git bundles to
+`/mnt/storage/k3s/gitea/data/github-snapshots/YYYY-MM-DD/`, retaining at least
+14 days. Restore a bundle with `git clone --bare path/to/repository.bundle`.
+Bundles preserve Git refs and history, but not Git LFS objects, Gitea's
+database, or configuration. Migration requests LFS objects, but verify LFS
+content separately; a bundle alone is not an LFS backup. Mirrors and
+snapshots share the Storage disk and do not protect against its failure.
+Mirror pruning is disabled, but force-pushed source refs can still change; older
+bundles provide only a limited retention window. GitHub Issues, pull requests,
+release assets, and repositories outside the account are not backed up.
+
+```bash
+kubectl -n gitea get cronjobs,jobs,pods
+kubectl -n gitea logs job/<job-name>
+```
+
 ## Directory Structure
 
 ```
@@ -70,6 +132,7 @@ kubectl -n flat-service rollout status deployment/flat-service
 │   ├── cronjob.yaml           # Backup scraping job (12h intervals)
 │   └── ...monitoring files
 ├── flat-service/              # Flat service, Redis, and ingress
+├── gitea/                     # Gitea, GitHub mirrors, and Git snapshots
 ├── postgres/                  # Shared PostgreSQL
 │   └── postgres.yaml
 ├── monitoring/                # Prometheus + Grafana

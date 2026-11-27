@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: github-mirror-discovery
+  namespace: gitea
+spec:
+  schedule: "17 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 21600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: discover
+              image: python:3.13-alpine
+              command: [python, /app/sync.py]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+                - name: github-token
+                  mountPath: /secrets/github
+                  readOnly: true
+                - name: gitea-token
+                  mountPath: /secrets/gitea
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: github-mirror-discovery
+            - name: github-token
+              secret:
+                secretName: github-mirror-auth
+            - name: gitea-token
+              secret:
+                secretName: gitea-mirror-auth
