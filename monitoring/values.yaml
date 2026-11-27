@@ -1,7 +1,4 @@
-# Grafana configuration - Grafana will be accessed via kubectl port-forward
-# To access: kubectl port-forward -n default svc/monitoring-grafana 3000:80
-# Then navigate to: http://localhost:3000
-
+# Grafana configuration - Grafana will be accessed via /grafana path
 grafana:
   enabled: true
   
@@ -14,6 +11,12 @@ grafana:
     type: pvc
     storageClassName: local-path
     size: 2Gi
+  
+  # Configure Grafana to work behind reverse proxy with sub-path
+  grafana.ini:
+    server:
+      root_url: "%(protocol)s://%(domain)s/grafana"
+      serve_from_sub_path: true
 
 # Prometheus configuration - Prometheus exposed at /prometheus
 prometheus:
