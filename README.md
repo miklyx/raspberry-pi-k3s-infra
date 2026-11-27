@@ -2,7 +2,9 @@
 
 Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluster (192.168.178.29).
 
-The service directory is available at http://192.168.178.29/start.
+The service directory is available at https://192.168.178.29/start and
+http://192.168.178.29/start. HTTPS requires trusting the local CA described
+below; the links on the page still use unencrypted HTTP.
 
 ## Services
 
@@ -42,6 +44,41 @@ kubectl apply -f monitoring/ingress.yaml
 The start page is deployed with `kubectl apply -k start` or
 `./scripts/refresh.sh start --apply`. These web settings do not configure
 notification destinations.
+
+### Start page HTTPS
+
+The start page uses a local CA and a certificate for the IP `192.168.178.29`.
+The CA and server keys live in `/home/kuliki/.local/share/start-page-tls` on
+the Pi, outside Git. Keep the CA key private: anyone with it can issue
+certificates trusted by devices that trust this CA. Back it up securely.
+
+Copy only `ca.crt` to each device over a trusted channel, for example:
+
+```bash
+scp kuliki@192.168.178.29:.local/share/start-page-tls/ca.crt ./raspberry-pi-ca.crt
+```
+
+Install that certificate as a trusted root on each device. HTTP remains
+available. Traefik uses this certificate as its default for connections without
+SNI, including IP-address connections; this also affects the certificate
+presented by other HTTPS routes, which are not otherwise configured here.
+
+The server certificate is valid for one year. To renew it on the Pi using the
+existing CA, run:
+
+```bash
+cd ~/.local/share/start-page-tls
+umask 077
+openssl req -new -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
+  -subj '/CN=192.168.178.29'
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out server.crt -days 365 -sha256 -extfile server.ext
+kubectl -n default create secret tls start-page-tls --cert=server.crt \
+  --key=server.key --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Set `KUBECONFIG="$HOME/.kube/config"` on the Pi before the Kubernetes commands.
+The certificate's IP SAN in `server.ext` must be updated if the Pi's IP changes.
 
 ## PostgreSQL storage
 
