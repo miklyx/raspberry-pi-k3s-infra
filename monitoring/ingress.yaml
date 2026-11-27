@@ -55,7 +55,7 @@ metadata:
   namespace: default
 spec:
   replacePathRegex:
-    regex: "^/alertmanager(.*)"
+    regex: "^/alertmanager/?(.*)"
     replacement: "/$1"
 ---
 apiVersion: networking.k8s.io/v1

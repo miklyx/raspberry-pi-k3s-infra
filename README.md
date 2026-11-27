@@ -27,19 +27,21 @@ The service directory is available at http://192.168.178.29/start.
 
 ## Monitoring web access
 
-Prometheus uses the `/prometheus/` subpath. Preserve its Helm settings on
-upgrades by including `monitoring/helm/prometheus-subpath.yaml`, for example:
+Prometheus and Alertmanager use the `/prometheus/` and `/alertmanager/`
+subpaths. Preserve their Helm settings on upgrades by including both
+subpath files, for example:
 
 ```bash
 helm upgrade monitoring prometheus-community/kube-prometheus-stack \
   -n default --version 94.1.0 --reuse-values \
-  -f monitoring/helm/prometheus-subpath.yaml
+  -f monitoring/helm/prometheus-subpath.yaml \
+  -f monitoring/helm/alertmanager-subpath.yaml
 kubectl apply -f monitoring/ingress.yaml
 ```
 
 The start page is deployed with `kubectl apply -k start` or
-`./scripts/refresh.sh start --apply`. The Alertmanager web interface is
-currently unavailable; this does not change its in-cluster service.
+`./scripts/refresh.sh start --apply`. These web settings do not configure
+notification destinations.
 
 ## PostgreSQL storage
 
