@@ -12,6 +12,7 @@ unencrypted HTTP.
 
 - **Berlin Stats** - Polizei & meeting statistics scraper
   - Code: https://github.com/miklyx/berlin_stats
+  - One replica serves the API and polls for updates every 24 hours.
   - A deployment restart is required to pull a newly published image.
 
 - **Flat service** - Telegram flat listings
@@ -21,7 +22,7 @@ unencrypted HTTP.
 - **Postgres** - Shared PostgreSQL database for all services
 
 - **Gitea** - Local private GitHub repository mirrors at
-  http://192.168.178.29/gitea/
+  http://192.168.178.29/gitea/ (normally stopped)
 
 - **Monitoring** - Prometheus + Grafana (kube-prometheus-stack via Helm)
 
@@ -150,6 +151,21 @@ check only after identifying the Storage disk. The installation has a local
 login, disables public registration, and forces new repositories private.
 The HTTP ingress is unencrypted and is intended only for the trusted LAN.
 
+Gitea is normally stopped to save memory. The discovery and snapshot CronJobs
+are suspended: GitHub mirrors are not refreshed and new snapshots are not made
+until explicitly resumed or run. Existing Git data, snapshots, and the Gitea
+database are retained. To start Gitea temporarily on the Pi:
+
+```bash
+export KUBECONFIG="$HOME/.kube/config"
+kubectl -n gitea scale deployment/gitea --replicas=1
+kubectl -n gitea rollout status deployment/gitea --timeout=5m
+```
+
+Starting Gitea alone does not guarantee an immediate mirror refresh. When
+finished, stop it with `kubectl -n gitea scale deployment/gitea --replicas=0`.
+Reapplying the repository configuration also restores the stopped state.
+
 The `gitea-database` Secret contains the database password. The
 `gitea-mirror-auth` Secret contains a repository-scoped Gitea API token. Keep
 these out of Git. Gitea also writes its configuration and database
@@ -171,7 +187,7 @@ test -n "$token" && printf %s "$token" | kubectl -n gitea create secret generic 
 unset token
 ```
 
-Apply with `kubectl apply -k gitea`. The discovery CronJob runs daily and
+Apply with `kubectl apply -k gitea`. When enabled, the discovery CronJob runs daily and
 creates private pull mirrors for the authenticated account's own repositories,
 including forks. Existing mirrors are refreshed by Gitea every 24 hours.
 Failures are reported in job logs; check Gitea mirror status as well because
@@ -187,7 +203,7 @@ test -n "$token" && printf %s "$token" | kubectl -n gitea create secret generic 
 unset token
 ```
 
-A separate daily job writes verified Git bundles to
+When enabled, a separate daily job writes verified Git bundles to
 `/mnt/storage/k3s/gitea/data/github-snapshots/YYYY-MM-DD/`, retaining at least
 14 days. Restore a bundle with `git clone --bare path/to/repository.bundle`.
 Bundles preserve Git refs and history, but not Git LFS objects, Gitea's

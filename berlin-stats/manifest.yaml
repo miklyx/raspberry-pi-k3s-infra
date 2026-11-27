@@ -55,7 +55,7 @@ metadata:
   name: berlin-stats
   namespace: berlin-stats
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: berlin-stats
