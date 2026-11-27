@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raspberry Pi Services</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #3b4151; background: #fafafa; font: 14px/1.5 system-ui, sans-serif; }
+    header { background: #1b1b1b; color: #fff; padding: 14px 24px; font-size: 18px; font-weight: 700; }
+    main { max-width: 1000px; margin: auto; padding: 24px; }
+    h1 { margin: 0; font-size: 32px; }
+    h2 { margin: 32px 0 12px; font-size: 20px; border-bottom: 1px solid #ccc; padding-bottom: 8px; }
+    p { margin: 8px 0; }
+    .service {
+      display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px;
+      border: 1px solid #61affe; border-radius: 4px; background: rgba(97, 175, 254, .1);
+      color: inherit; text-decoration: none;
+    }
+    a.service:hover, a.service:focus-visible { background: rgba(97, 175, 254, .2); }
+    .method { min-width: 70px; padding: 5px 10px; border-radius: 3px; background: #61affe; color: #fff; text-align: center; font-weight: 700; }
+    .name { min-width: 165px; font-weight: 700; }
+    .details { color: #555; }
+    .unavailable { border-color: #ccc; background: #f1f1f1; }
+    .unavailable .method { background: #777; }
+    code { overflow-wrap: anywhere; }
+    @media (max-width: 600px) {
+      main { padding: 18px; }
+      .service { flex-wrap: wrap; }
+      .details { flex-basis: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>Raspberry Pi</header>
+  <main>
+    <h1>Services</h1>
+    <p>Links and connection details for services running on this Raspberry Pi.</p>
+
+    <h2>Applications</h2>
+    <a class="service" href="/berlin-stats/docs"><span class="method">OPEN</span><span class="name">Berlin Stats</span><span class="details">Statistics API documentation</span></a>
+    <a class="service" href="/flat_service/docs"><span class="method">OPEN</span><span class="name">Flat Service</span><span class="details">Flat listings API documentation</span></a>
+    <a class="service" href="/android-reminder/docs"><span class="method">OPEN</span><span class="name">Android Reminder</span><span class="details">Reminder API documentation</span></a>
+    <a class="service" href="/gitea/"><span class="method">OPEN</span><span class="name">Gitea</span><span class="details">Git repositories and mirrors</span></a>
+
+    <h2>Infrastructure</h2>
+    <a class="service" href="/grafana/"><span class="method">OPEN</span><span class="name">Grafana</span><span class="details">Dashboards</span></a>
+    <a class="service" href="/prometheus/"><span class="method">OPEN</span><span class="name">Prometheus</span><span class="details">Metrics and queries</span></a>
+    <a class="service" href="/pi-hole/admin/"><span class="method">OPEN</span><span class="name">Pi-hole</span><span class="details">DNS administration</span></a>
+    <div class="service unavailable"><span class="method">INFO</span><span class="name">Alertmanager</span><span class="details">Web interface currently unavailable at <code>/alertmanager</code></span></div>
+    <div class="service unavailable"><span class="method">TCP</span><span class="name">PostgreSQL</span><span class="details"><code>192.168.178.29:5432</code> &mdash; database connection, no web interface</span></div>
+    <div class="service unavailable"><span class="method">TCP</span><span class="name">Redis</span><span class="details"><code>flat-service-redis.flat-service.svc.cluster.local:6379</code> &mdash; cluster only</span></div>
+  </main>
+</body>
+</html>

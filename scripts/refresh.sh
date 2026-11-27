@@ -17,7 +17,7 @@ success() { echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ $*"; }
 
 # Config
 KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-SERVICES=("berlin-stats" "flat-service" "postgres" "gitea" "android-reminder" "monitoring")
+SERVICES=("berlin-stats" "flat-service" "postgres" "gitea" "start" "android-reminder" "monitoring")
 
 # Colors for output
 RED='\033[0;31m'
@@ -42,6 +42,7 @@ Services:
   flat-service         Update flat service deployment
   postgres             Update PostgreSQL statefulset
   gitea                Update Gitea
+  start                Update the services start page
   android-reminder     Update Android Reminder deployment
   monitoring           Update Prometheus + Grafana ingress
 
@@ -97,7 +98,7 @@ apply_service() {
     
     log "Processing $svc..."
 
-    if [[ "$svc" == "gitea" ]]; then
+    if [[ "$svc" == "gitea" || "$svc" == "start" ]]; then
         if [[ $DRY_RUN_MODE -eq 1 ]]; then
             sudo $KUBECTL_CMD apply -k "$config_dir" --dry-run=client -o yaml
         else
@@ -190,6 +191,9 @@ case "$SERVICE" in
                     gitea)
                         restart_service "gitea" "gitea" "deployment"
                         ;;
+                    start)
+                        restart_service "start-page" "start" "deployment"
+                        ;;
                     android-reminder)
                         restart_service "android-reminder" "android-reminder" "deployment"
                         ;;
@@ -199,7 +203,7 @@ case "$SERVICE" in
             fi
         done
         ;;
-    berlin-stats|flat-service|postgres|gitea|android-reminder|monitoring)
+    berlin-stats|flat-service|postgres|gitea|start|android-reminder|monitoring)
         if apply_service "$SERVICE"; then
             successful_services+=("$SERVICE")
             case "$SERVICE" in
@@ -214,6 +218,9 @@ case "$SERVICE" in
                     ;;
                 gitea)
                     restart_service "gitea" "gitea" "deployment"
+                    ;;
+                start)
+                    restart_service "start-page" "start" "deployment"
                     ;;
                 android-reminder)
                     restart_service "android-reminder" "android-reminder" "deployment"
