@@ -59,7 +59,7 @@ data:
         headers = {"Authorization": f"Bearer {kube_token}"}
         if data is not None:
             headers["Content-Type"] = "application/strategic-merge-patch+json"
-        request = Request(api + path, data=data, headers=headers)
+        request = Request(api + path, data=data, headers=headers, method="PATCH" if data is not None else "GET")
         with urlopen(request, context=kube_context, timeout=20) as response:
             return json.load(response)
 
