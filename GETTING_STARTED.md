@@ -1,16 +1,19 @@
 # K3s Infrastructure Setup Complete! ✅
 
+Documentation examples use reserved or placeholder values. Replace them with
+your cluster address, login, and repository owner before running commands.
+
 ## What's Done
 
 You now have a **clean separation** between code and infrastructure:
 
-### `miklyx/berlin_stats` (Code Repository)
+### `your-github-username/berlin_stats` (Code Repository)
 - Application code: `main.py`, `scrap.py`, etc.
 - Docker config: `Dockerfile`
 - CI/CD: `.github/workflows/`
 - K8s deployment: `k8s/manifest.yaml` **ONLY** (Berlin Stats app)
 
-### `miklyx/raspberry-pi-k3s-infra` (Infrastructure Repository)
+### `your-github-username/raspberry-pi-k3s-infra` (Infrastructure Repository)
 - Centralized K8s configs for all services
 - Berlin Stats: deployment, service, ingress, cronjob
 - PostgreSQL, monitoring, PiHole
@@ -22,7 +25,7 @@ You now have a **clean separation** between code and infrastructure:
 
 ### 1. **Automatic Refresh (When You Push Code)**
 
-Push to `miklyx/berlin_stats` → GitHub Actions builds image → K3s auto-pulls → ✅ Done!
+Push to `your-github-username/berlin_stats` → GitHub Actions builds image → K3s auto-pulls → ✅ Done!
 
 ```bash
 cd ~/berlin_stats
@@ -36,8 +39,8 @@ git push origin main
 
 **Check status:**
 ```bash
-# From your machine
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+# From your machine (replace the example address and password)
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper | jq .
 ```
 
 ---
@@ -47,7 +50,7 @@ curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper
 SSH to Raspberry Pi and run:
 
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Navigate to infra repo
 cd ~/k3s-infra
@@ -69,7 +72,7 @@ kubectl -n berlin-stats rollout status deployment/berlin-stats
 If you need to restart immediately without changing configs:
 
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Restart deployment
 sudo kubectl -n berlin-stats rollout restart deployment/berlin-stats
@@ -85,7 +88,7 @@ kubectl -n berlin-stats rollout status deployment/berlin-stats --timeout=5m
 ### For Code Changes (Application Updates)
 
 ```
-1. Edit code in miklyx/berlin_stats
+1. Edit code in your-github-username/berlin_stats
 2. Test locally
 3. Push to GitHub
 4. GitHub Actions builds Docker image
@@ -105,7 +108,7 @@ git push
 ### For Infrastructure Changes (Config Updates)
 
 ```
-1. Edit K8s configs in miklyx/raspberry-pi-k3s-infra
+1. Edit K8s configs in your-github-username/raspberry-pi-k3s-infra
 2. Test with --dry-run on Pi
 3. Apply with --apply
 4. Commit and push to GitHub
@@ -136,7 +139,7 @@ git push
 
 ### 1. Check Pods are Running
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 kubectl -n berlin-stats get pods
 
 # Should show 3 running pods
@@ -144,7 +147,7 @@ kubectl -n berlin-stats get pods
 
 ### 2. Check Health Endpoint
 ```bash
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper | jq .
 ```
 
 ### 3. Check Recent Logs
@@ -156,12 +159,12 @@ kubectl -n berlin-stats logs deployment/berlin-stats --tail=20
 
 ## Important Files
 
-### In `miklyx/berlin_stats`:
+### In `your-github-username/berlin_stats`:
 - **k8s/manifest.yaml** - Deployment, Service, Ingress for Berlin Stats
   - Should ONLY define berlin-stats app
   - No postgres, no grafana, no unrelated services
 
-### In `miklyx/raspberry-pi-k3s-infra`:
+### In `your-github-username/raspberry-pi-k3s-infra`:
 - **berlin-stats/manifest.yaml** - Same content, but managed here
 - **berlin-stats/cronjob.yaml** - Backup scraping job
 - **scripts/refresh.sh** - Apply K8s configs to cluster
@@ -173,7 +176,7 @@ kubectl -n berlin-stats logs deployment/berlin-stats --tail=20
 ## Troubleshooting
 
 ### "Pods not restarting after push"
-1. Check GitHub Actions build: https://github.com/miklyx/berlin_stats/actions
+1. Check GitHub Actions build: https://github.com/your-github-username/berlin_stats/actions
 2. Wait for build to complete (5-10 minutes)
 3. Pods will auto-restart when image is available
 4. If still stuck: `kubectl -n berlin-stats rollout restart deployment/berlin-stats`
@@ -210,7 +213,7 @@ sudo kubectl -n postgres get pods
 ### To complete setup on Raspberry Pi:
 
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Already done during setup:
 # cd ~/k3s-infra
@@ -225,7 +228,7 @@ crontab -e
 
 ```bash
 # From your machine
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper | jq .
 
 # Should show:
 # {

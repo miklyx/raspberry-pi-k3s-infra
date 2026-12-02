@@ -1,28 +1,29 @@
 # Raspberry Pi K3s Infrastructure
 
-Centralized Kubernetes configuration for all services on Raspberry Pi K3s cluster (192.168.178.29).
+Centralized Kubernetes configuration for services on a Raspberry Pi K3s cluster.
 
-The service directory is available at https://pi.miklyx.de/start when the
-client uses the local Pi-hole DNS record. It is also available at
-https://192.168.178.29/start and http://192.168.178.29/start. HTTPS by IP
-requires trusting the local CA described below; the links on the page still use
+Documentation examples use reserved or placeholder values. Replace them with
+your cluster address, login, and repository owner before running commands.
+
+The service directory is available through the cluster's configured local DNS
+name or IP address. HTTPS by IP requires trusting the local CA described below; the links on the page still use
 unencrypted HTTP.
 
 ## Services
 
 - **Berlin Stats** - Polizei & meeting statistics scraper
-  - Code: https://github.com/miklyx/berlin_stats
+  - Code: https://github.com/your-github-username/berlin_stats
   - One replica serves the API and polls for updates every 24 hours.
   - A deployment restart is required to pull a newly published image.
 
 - **Flat service** - Telegram flat listings
-  - Code: https://github.com/miklyx/flat_service_alternative
-  - API: http://192.168.178.29/flat_service/docs
+  - Code: https://github.com/your-github-username/flat_service_alternative
+  - API: `http://<cluster-address>/flat_service/docs`
 
 - **Postgres** - Shared PostgreSQL database for all services
 
 - **Gitea** - Local private GitHub repository mirrors at
-  http://192.168.178.29/gitea/ (normally stopped)
+  `http://<cluster-address>/gitea/` (normally stopped)
 
 - **Monitoring** - Prometheus + Grafana (kube-prometheus-stack via Helm)
 
@@ -35,6 +36,30 @@ unencrypted HTTP.
 Prometheus and Alertmanager use the `/prometheus/` and `/alertmanager/`
 subpaths. Preserve their Helm settings on upgrades by including both
 subpath files, for example:
+
+Before installing or upgrading the monitoring chart, create the
+`monitoring-grafana-admin` Secret in the `default` namespace. The chart reads
+the admin username and password from this Secret; do not put the password in
+`monitoring/values.yaml` or Git:
+
+```bash
+read -r -s -p "Grafana admin password: " grafana_password; echo
+if [ -z "$grafana_password" ]; then
+  echo "Grafana admin password must not be empty" >&2
+  unset grafana_password
+  exit 1
+fi
+set -o pipefail
+if ! printf %s "$grafana_password" |
+  kubectl -n default create secret generic monitoring-grafana-admin \
+    --from-literal=admin-user=admin \
+    --from-file=admin-password=/dev/stdin \
+    --dry-run=client -o yaml | kubectl apply -f -; then
+  unset grafana_password
+  exit 1
+fi
+unset grafana_password
+```
 
 ```bash
 helm upgrade monitoring prometheus-community/kube-prometheus-stack \
@@ -50,11 +75,11 @@ notification destinations.
 
 ### Start page HTTPS
 
-`pi.miklyx.de` uses a Let's Encrypt certificate, obtained and renewed by the
+The configured local hostname uses a Let's Encrypt certificate, obtained and renewed by the
 `start-page-certificate` CronJob using IONOS DNS-01 validation. It creates and
-removes a temporary TXT record for `_acme-challenge.pi.miklyx.de`; it does not
-change the website's DNS records. Pi-hole must resolve `pi.miklyx.de` to
-`192.168.178.29` for local clients. DNS-based validation does not require
+removes a temporary TXT record for the configured ACME challenge; it does not
+change the website's DNS records. Pi-hole must resolve the configured local
+hostname to the cluster address for local clients. DNS-based validation does not require
 opening the Pi to the internet.
 
 The IONOS API key is stored in the `start/ionos-dns-api` Kubernetes Secret, not
@@ -67,15 +92,15 @@ email contact, so monitor failed Jobs and certificate expiry independently.
 Check the CronJob with `kubectl -n start get jobs` and inspect failed job logs
 with `kubectl -n start logs job/<job-name> -c lego`.
 
-The IP address uses a separate local CA and certificate for `192.168.178.29`.
-The CA and server keys live in `/home/kuliki/.local/share/start-page-tls` on
-the Pi, outside Git. Keep the CA key private: anyone with it can issue
+The IP address uses a separate local CA and certificate for the cluster.
+The CA and server keys live in `~/.local/share/start-page-tls` on the Pi,
+outside Git. Keep the CA key private: anyone with it can issue
 certificates trusted by devices that trust this CA. Back it up securely.
 
 Copy only `ca.crt` to each device over a trusted channel, for example:
 
 ```bash
-scp kuliki@192.168.178.29:.local/share/start-page-tls/ca.crt ./raspberry-pi-ca.crt
+scp pi-user@192.0.2.10:.local/share/start-page-tls/ca.crt ./raspberry-pi-ca.crt
 ```
 
 Install that certificate as a trusted root on each device. HTTP remains
@@ -90,7 +115,7 @@ existing CA, run:
 cd ~/.local/share/start-page-tls
 umask 077
 openssl req -new -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
-  -subj '/CN=192.168.178.29'
+  -subj '/CN=192.0.2.10'
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out server.crt -days 365 -sha256 -extfile server.ext
 kubectl -n default create secret tls start-page-tls --cert=server.crt \
@@ -98,12 +123,12 @@ kubectl -n default create secret tls start-page-tls --cert=server.crt \
 ```
 
 Set `KUBECONFIG="$HOME/.kube/config"` on the Pi before the Kubernetes commands.
-The certificate's IP SAN in `server.ext` must be updated if the Pi's IP changes.
+The certificate's IP SAN in `server.ext` must match the cluster address.
 
 ## PostgreSQL storage
 
 PostgreSQL uses the retained `postgres-storage` local PV at
-`/mnt/storage/k3s/postgres` on node `kuliki`. The `Storage` disk must be mounted
+`/mnt/storage/k3s/postgres` on the storage node. The `Storage` disk must be mounted
 there before the pod starts. The 5 GiB PV capacity is not a filesystem
 quota. Its PVC and StatefulSet are defined in `postgres/storage.yaml` and
 `postgres/postgres.yaml`.
@@ -144,7 +169,7 @@ kubectl -n flat-service rollout status deployment/flat-service
 ## Gitea and GitHub backups
 
 Gitea uses a dedicated `gitea` PostgreSQL database and login. Its retained
-local PV is `/mnt/storage/k3s/gitea` on `kuliki`, and the pod checks that
+local PV is `/mnt/storage/k3s/gitea` on the storage node, and the pod checks that
 `/dev/sda2` is mounted at `/mnt/storage` before starting. The 20 GiB PV size
 is not a filesystem quota. If the device name changes, update the mount
 check only after identifying the Storage disk. The installation has a local
@@ -172,7 +197,7 @@ these out of Git. Gitea also writes its configuration and database
 credentials to its Storage volume.
 
 The `github-mirror-auth` Secret must contain a GitHub fine-grained personal
-access token owned by `miklyx`, with access to all repositories and read-only
+access token owned by the configured GitHub account, with access to its repositories and read-only
 Contents and Metadata permissions. Never put the token in Git or a shell
 command line. Gitea also stores the token in plaintext in the local bare
 repositories' Git configuration, outside Git history. Access to these files
@@ -248,8 +273,8 @@ kubectl -n gitea logs job/<job-name>
 ### 1. SSH to Raspberry Pi
 
 ```bash
-ssh kuliki@192.168.178.29
-cd ~/k3s-infra  # or clone: git clone https://github.com/miklyx/raspberry-pi-k3s-infra.git ~/k3s-infra
+ssh <pi-user>@<cluster-address>
+cd ~/k3s-infra  # or clone your infrastructure repository here
 ```
 
 ### 2. Refresh Berlin Stats Config
@@ -298,7 +323,7 @@ Actions, but currently require a manual deployment restart.
 kubectl -n berlin-stats get pods
 
 # Check health
-curl -H "X-Password: $SECRET_PASSWORD" http://192.168.178.29/berlin-stats/health/scraper | jq .
+curl -H "X-Password: $SECRET_PASSWORD" http://192.0.2.10/berlin-stats/health/scraper | jq .
 
 # Check logs
 kubectl -n berlin-stats logs deployment/berlin-stats -f
@@ -318,9 +343,9 @@ crontab -e
 
 ### For Berlin Stats Development
 
-1. **Code changes** → Push to `miklyx/berlin_stats`
+1. **Code changes** → Push to your Berlin Stats repository
 2. **GitHub Actions** → Builds Docker image (arm64)
-3. **Image registry** → Pushed to `ghcr.io/miklyx/berlin_stats:latest`
+3. **Image registry** → Pushed to your configured GHCR image
 4. **K3s cluster** → Restart the deployment to pull the new image
 5. **Pods restart** → New code is running
 
@@ -336,11 +361,11 @@ crontab -e
 
 ### Separation of Concerns
 
-- **Code (miklyx/berlin_stats)** - Application code, Dockerfile, CI/CD
+- **Code (Berlin Stats repository)** - Application code, Dockerfile, CI/CD
   - Contains: `main.py`, `scrap.py`, `Dockerfile`, `.github/workflows/`
   - K8s files: Only `k8s/manifest.yaml` for berlin-stats deployment
   
-- **Infrastructure (miklyx/raspberry-pi-k3s-infra)** - All K8s configs
+- **Infrastructure repository** - All K8s configs
   - Contains: Deployment configs for all services
   - Manages: Postgres, monitoring, networking, refreshing
 
@@ -392,7 +417,7 @@ kubectl port-forward -n default svc/monitoring-kube-prometheus-prometheus 9090:9
 
 ### Grafana  
 ```bash
-# Open http://192.168.178.29/grafana/
+# Open the Grafana URL configured for your cluster.
 ```
 
 The **Services and database** dashboard shows service availability, HTTP
@@ -414,7 +439,7 @@ Prometheus stores its history on the `Storage` disk at
 `/mnt/storage/k3s/prometheus`, using the retained 10 GiB local PV in
 `monitoring/storage.yaml`. The chart configures 30-day and 8 GB retention.
 The local PV size is not a filesystem quota; WAL and other files can use
-additional space. The disk must be mounted there on node `kuliki` before
+additional space. The disk must be mounted there on the storage node before
 Prometheus starts. Existing history from before this volume was attached
 was stored temporarily and is not preserved.
 

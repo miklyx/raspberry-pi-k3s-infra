@@ -2,10 +2,13 @@
 
 ## Overview
 
-When you push to `miklyx/berlin_stats` repository:
+Documentation examples use reserved or placeholder values. Replace them with
+your cluster address, login, and repository owner before running commands.
+
+When you push to `your-github-username/berlin_stats` repository:
 
 1. ✅ GitHub Actions builds Docker image for arm64 (Raspberry Pi)
-2. ✅ Image pushed to `ghcr.io/miklyx/berlin_stats:latest`
+2. ✅ Image pushed to `ghcr.io/your-github-username/berlin_stats:latest`
 3. 🔄 K3s pulls new image (imagePullPolicy: Always)
 4. 🚀 Pods restart with new code
 
@@ -23,7 +26,7 @@ When you push to `miklyx/berlin_stats` repository:
 Push to berlin_stats → GitHub Actions
                     → Build arm64 image
                     → Run tests
-                    → Push to ghcr.io/miklyx/berlin_stats:latest
+                    → Push to ghcr.io/your-github-username/berlin_stats:latest
                     → K3s DetectsPull (imagePullPolicy: Always)
                     → Pods restart automatically
 ```
@@ -35,7 +38,7 @@ Push to berlin_stats → GitHub Actions
 ### Option 1: Force Pod Restart (Fastest)
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Trigger rollout restart
 sudo kubectl -n berlin-stats rollout restart deployment/berlin-stats
@@ -50,7 +53,7 @@ kubectl -n berlin-stats get pods -o wide
 ### Option 2: Update Config from This Repo
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Navigate to K3s infra repo
 cd ~/k3s-infra
@@ -67,7 +70,7 @@ cd ~/k3s-infra
 ### Option 3: Manual kubectl apply
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Apply latest configs
 sudo kubectl apply -f ~/k3s-infra/berlin-stats/manifest.yaml
@@ -81,7 +84,7 @@ kubectl -n berlin-stats get pods -w
 ### Check Pod Status
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Check if all 3 pods are running
 kubectl -n berlin-stats get pods
@@ -95,8 +98,8 @@ kubectl -n berlin-stats get pods
 
 ### Check Health Endpoint
 ```bash
-# From your machine (requires network access to 192.168.178.29)
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+# From your machine (requires network access to 192.0.2.10)
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper | jq .
 
 # Expected response:
 {
@@ -110,7 +113,7 @@ curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper
 ### Check Recent Logs
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # View pod logs
 kubectl -n berlin-stats logs deployment/berlin-stats --tail=100 -f
@@ -125,7 +128,7 @@ kubectl -n berlin-stats logs <pod-name> --tail=50
 ### Check Image Version
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Check currently running image
 kubectl -n berlin-stats get deployment berlin-stats -o yaml | grep image:
@@ -213,7 +216,7 @@ kubectl -n berlin-stats get deployment berlin-stats -o yaml | grep -A 10 "resour
 kubectl -n berlin-stats logs deployment/berlin-stats | grep -i "poll\|scrape"
 
 # Check health endpoint
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper
 
 # Check database last update time
 kubectl -n postgres exec postgres-0 -- \
@@ -280,7 +283,7 @@ kubectl -n berlin-stats logs deployment/berlin-stats
 
 ### Metrics
 Access Prometheus and Grafana:
-- Prometheus: http://192.168.178.29/prometheus
-- Grafana: http://192.168.178.29/grafana
+- Prometheus: http://192.0.2.10/prometheus
+- Grafana: http://192.0.2.10/grafana
 
 Look for `berlin_stats_*` metrics.

@@ -1,7 +1,10 @@
 # K3s Infrastructure - Final Status
 
+Documentation examples use reserved or placeholder values. Replace them with
+your cluster address, login, and repository owner before running commands.
+
 **Last Update:** 2026-11-26  
-**Repository:** https://github.com/miklyx/raspberry-pi-k3s-infra
+**Repository:** https://github.com/your-github-username/raspberry-pi-k3s-infra
 
 ## ✅ Completed Tasks
 
@@ -11,7 +14,7 @@
 - Infrastructure configs managed independently
 
 ### 2. Auto-Refresh Mechanism ✓
-- **Trigger:** Push to `miklyx/berlin_stats` repository
+- **Trigger:** Push to `your-github-username/berlin_stats` repository
 - **Pipeline:** GitHub Actions → builds Docker image → pushes to ghcr.io
 - **Deployment:** K3s automatically pulls image (imagePullPolicy: Always) and restarts pods
 - **Time:** 5-10 minutes from push to updated deployment
@@ -29,7 +32,7 @@
   
 - **Grafana** - Dashboards & visualization (port 3000)
   - Access: `kubectl port-forward svc/monitoring-grafana 3000:80`
-  - Credentials: admin/admin
+  - Credentials: credentials configured through a Kubernetes Secret
   
 - **Alertmanager** - Alert management (port 9093)
   - Access: `kubectl port-forward svc/monitoring-kube-prometheus-alertmanager 9093:9093`
@@ -93,11 +96,11 @@ raspberry-pi-k3s-infra/
 ## 🚀 Auto-Update Workflow
 
 ```
-Developer pushes code to miklyx/berlin_stats
+Developer pushes code to your-github-username/berlin_stats
          ↓
 GitHub Actions workflow triggered
          ↓
-Runs: docker build → docker push to ghcr.io/miklyx/berlin_stats:latest
+Runs: docker build → docker push to ghcr.io/your-github-username/berlin_stats:latest
          ↓
 K3s controller detects new image (imagePullPolicy: Always)
          ↓
@@ -114,7 +117,7 @@ Starts new pods with updated code
 
 ```bash
 # SSH to Raspberry Pi
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 cd ~/k3s-infra
 
 # Option 1: Use refresh script
@@ -138,7 +141,7 @@ kubectl port-forward -n default svc/monitoring-kube-prometheus-prometheus 9090:9
 ### Grafana  
 ```bash
 kubectl port-forward -n default svc/monitoring-grafana 3000:80
-# http://localhost:3000 (admin/admin)
+# http://localhost:3000 (credentials configured through a Kubernetes Secret)
 ```
 
 ### Alertmanager
@@ -192,6 +195,6 @@ For issues with:
 
 ## Repository
 
-- **GitHub**: https://github.com/miklyx/raspberry-pi-k3s-infra
-- **K3s Cluster**: 192.168.178.29
-- **Status Check**: `ssh kuliki@192.168.178.29 'sudo kubectl get pods -A'`
+- **GitHub**: https://github.com/your-github-username/raspberry-pi-k3s-infra
+- **K3s Cluster**: 192.0.2.10
+- **Status Check**: `ssh pi-user@192.0.2.10 'sudo kubectl get pods -A'`

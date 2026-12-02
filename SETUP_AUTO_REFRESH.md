@@ -1,6 +1,9 @@
 # Refreshing Berlin Stats
 
-When you push code to `miklyx/berlin_stats`, you want it to auto-update on the K3s cluster.
+Documentation examples use reserved or placeholder values. Replace them with
+your cluster address, login, and repository owner before running commands.
+
+When you push code to `your-github-username/berlin_stats`, you want it to auto-update on the K3s cluster.
 
 ## How It Works
 
@@ -9,7 +12,7 @@ Push to berlin_stats
     ↓
 GitHub Actions builds image
     ↓
-Image pushed to ghcr.io/miklyx/berlin_stats:latest
+Image pushed to ghcr.io/your-github-username/berlin_stats:latest
     ↓
 Restart the deployment
     ↓
@@ -25,7 +28,7 @@ The flat service has separate image-rollout automation.
 SSH to Raspberry Pi and trigger refresh:
 
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
 # Navigate to K3s infra repo
 cd ~/k3s-infra
@@ -45,9 +48,9 @@ kubectl -n berlin-stats rollout status deployment/berlin-stats
 ### 1. Clone the K3s Infrastructure Repository
 
 ```bash
-ssh kuliki@192.168.178.29
+ssh pi-user@192.0.2.10
 
-git clone https://github.com/miklyx/raspberry-pi-k3s-infra.git ~/k3s-infra
+git clone https://github.com/your-github-username/raspberry-pi-k3s-infra.git ~/k3s-infra
 cd ~/k3s-infra
 chmod +x scripts/refresh.sh
 ```
@@ -104,10 +107,10 @@ kubectl -n berlin-stats get pods -o wide
 
 ### Check Health Endpoint
 
-From your machine (requires network access to 192.168.178.29):
+From your machine (requires network access to 192.0.2.10):
 
 ```bash
-curl -H 'X-Password: acabdata' http://192.168.178.29/berlin-stats/health/scraper | jq .
+curl -H 'X-Password: YOUR_SECRET_PASSWORD' http://192.0.2.10/berlin-stats/health/scraper | jq .
 
 # Expected response:
 {
@@ -137,7 +140,7 @@ kubectl -n berlin-stats logs deployment/berlin-stats --tail=50
 **Solution:**
 ```bash
 # Check if image was built
-# Go to: https://github.com/miklyx/berlin_stats/actions
+# Go to: https://github.com/your-github-username/berlin_stats/actions
 # Wait for "Build and push Docker image" workflow to complete
 
 # Once built, restart the deployment to pull the new image:
@@ -225,7 +228,7 @@ kubectl -n berlin-stats top pods
 
 ### Application Metrics
 Access Prometheus and Grafana:
-- Prometheus: http://192.168.178.29/prometheus
-- Grafana: http://192.168.178.29/grafana
+- Prometheus: http://192.0.2.10/prometheus
+- Grafana: http://192.0.2.10/grafana
 
 Look for `berlin_stats_*` metrics.
